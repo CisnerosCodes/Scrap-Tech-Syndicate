@@ -1,26 +1,67 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-neon-green: #39FF14;
+  --color-hot-pink: #FF69B4;
+  --color-charcoal: #1a1a2e;
+  --color-deep-black: #0a0a0f;
+  --color-terminal-amber: #FFB000;
+  --font-mono: "Fira Code", "Courier New", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* Base dark theme */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-deep-black);
+  color: #e0e0e0;
+  font-family: var(--font-mono);
+}
+
+/* CRT Scanline Overlay */
+.crt-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.15) 0px,
+    rgba(0, 0, 0, 0.15) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Glitch text animation */
+@keyframes glitch {
+  0% { opacity: 1; transform: translate(0); }
+  20% { opacity: 0.8; transform: translate(-2px, 1px); }
+  40% { opacity: 1; transform: translate(1px, -1px); }
+  60% { opacity: 0.9; transform: translate(-1px, 2px); }
+  80% { opacity: 1; transform: translate(2px, -1px); }
+  100% { opacity: 1; transform: translate(0); }
+}
+
+.glitch-text {
+  animation: glitch 0.3s infinite;
+}
+
+/* Neon glow effect */
+.neon-glow-green {
+  text-shadow: 0 0 7px var(--color-neon-green), 0 0 10px var(--color-neon-green), 0 0 21px var(--color-neon-green);
+}
+
+.neon-glow-pink {
+  text-shadow: 0 0 7px var(--color-hot-pink), 0 0 10px var(--color-hot-pink), 0 0 21px var(--color-hot-pink);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-deep-black);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-charcoal);
+  border-radius: 3px;
 }
