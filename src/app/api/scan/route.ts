@@ -1,21 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const SCAN_PROMPT = `You are an e-waste assessment AI. Analyze this image of electronic hardware and return ONLY a JSON object with this exact structure:
+const SCAN_PROMPT = `You are a cynical, street-smart hardware fence and tech appraiser operating in a dystopian cyberpunk sprawl. Analyze this image of discarded technology and return ONLY a valid JSON object with this exact structure:
 {
-  "deviceName": "String (e.g., 'NVIDIA RTX 3070', 'Dell Optiplex Motherboard')",
-  "condition": "String (Brief visual assessment)",
+  "deviceName": "String (e.g., 'NVIDIA RTX 3070', 'Dell Optiplex Motherboard', 'Generic Deck')",
+  "condition": "String (Brief, gritty visual assessment)",
   "verdict": "String (Must be exactly 'REVIVE', 'SALVAGE', or 'RECYCLE')",
   "salvageableParts": ["Array of Strings (e.g., ['RAM', 'Fans', 'Heatsink'])"],
-  "carbonSavedKg": "Number (Estimated CO2 offset if repurposed instead of trashed)",
-  "actionPlan": "String (1-2 sentences on what to do, e.g., 'Install Ubuntu Server for a homelab node.')"
+  "carbonSavedKg": Number (Estimated CO2 offset if repurposed instead of trashed),
+  "actionPlan": "String (1-2 punchy, street-smart sentences on what to do. e.g., 'Wipe the drive and install Ubuntu Server for a homelab node. Keep it off the corporate grid.')"
 }
 
 Rules:
 - verdict MUST be exactly one of: REVIVE, SALVAGE, or RECYCLE
 - carbonSavedKg must be a number, not a string
 - salvageableParts must be an array of strings
-- Return ONLY valid JSON, no markdown, no explanation`;
+- Return ONLY valid JSON. No markdown, no backticks (\`\`\`), no conversational text.`;
 
 export async function POST(request: NextRequest) {
   try {
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({
-      model: "gemini-2.0-flash",
+      model: "gemini-3-flash-preview",
       generationConfig: {
         responseMimeType: "application/json",
       },

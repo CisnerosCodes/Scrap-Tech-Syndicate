@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useCallback } from "react";
+import Link from "next/link";
 import GlitchText from "@/components/GlitchText";
 
 interface ScanResult {
@@ -20,6 +21,241 @@ const LOADING_LINES = [
   "> GENERATING VERDICT...",
 ];
 
+const DEVICE_LOADING_LINES = [
+  "> JACKING INTO LOCAL HARDWARE...",
+  "> READING CPU REGISTERS...",
+  "> PROBING GPU SILICON...",
+  "> ESTIMATING STORAGE BANKS...",
+  "> COMPILING DEVICE PROFILE...",
+];
+
+interface DeviceSpecs {
+  userAgent: string;
+  hardwareConcurrency: number | null;
+  deviceMemory: number | null;
+  gpu: string | null;
+  screenWidth: number;
+  screenHeight: number;
+  devicePixelRatio: number;
+  storageQuotaGB: number | null;
+  platform: string;
+  connectionType: string | null;
+  selectedDevice: string | null;
+}
+
+const DEVICE_DATABASE: Record<string, string[]> = {
+  Lenovo: [
+    "ThinkPad X1 Carbon (Gen 11)",
+    "ThinkPad X1 Carbon (Gen 10)",
+    "ThinkPad X1 Carbon (Gen 9)",
+    "ThinkPad T14s (Gen 4)",
+    "ThinkPad T14 (Gen 3)",
+    "ThinkPad T480",
+    "ThinkPad E14",
+    "ThinkPad L14",
+    "IdeaPad 5 15",
+    "IdeaPad 3 15",
+    "IdeaPad Flex 5",
+    "IdeaPad Slim 7",
+    "Legion 5 Pro",
+    "Legion 5i",
+    "Legion 7",
+    "Yoga 9i",
+    "Yoga 7i",
+    "Yoga Slim 7",
+    "ThinkCentre M720",
+    "ThinkCentre M920",
+    "IdeaCentre 5i",
+  ],
+  Dell: [
+    "XPS 13 (9315)",
+    "XPS 13 (9310)",
+    "XPS 15 (9530)",
+    "XPS 15 (9520)",
+    "XPS 17 (9730)",
+    "Latitude 5540",
+    "Latitude 5530",
+    "Latitude 5520",
+    "Latitude 7440",
+    "Latitude 3420",
+    "Inspiron 15 3520",
+    "Inspiron 15 5510",
+    "Inspiron 14 5420",
+    "Inspiron 16 7610",
+    "Vostro 3520",
+    "Precision 5570",
+    "OptiPlex 7090",
+    "OptiPlex 5090",
+    "G15 Gaming",
+    "Alienware m15 R7",
+  ],
+  HP: [
+    "EliteBook 840 G9",
+    "EliteBook 840 G8",
+    "EliteBook 850 G8",
+    "EliteBook x360 1040 G9",
+    "ProBook 450 G9",
+    "ProBook 440 G9",
+    "Pavilion 15",
+    "Pavilion x360 14",
+    "Envy x360 15",
+    "Envy 17",
+    "Spectre x360 14",
+    "Spectre x360 16",
+    "OMEN 16",
+    "OMEN 17",
+    "Victus 15",
+    "ZBook Firefly 14 G9",
+    "ProDesk 400 G7",
+    "EliteDesk 800 G9",
+  ],
+  Apple: [
+    "MacBook Air M1 (2020)",
+    "MacBook Air M2 (2022)",
+    "MacBook Air M3 (2024)",
+    "MacBook Pro 14\" M3 (2023)",
+    "MacBook Pro 14\" M2 Pro (2023)",
+    "MacBook Pro 16\" M3 Pro (2023)",
+    "MacBook Pro 13\" M2 (2022)",
+    "MacBook Pro 16\" M1 Pro (2021)",
+    "iMac 24\" M3 (2023)",
+    "iMac 24\" M1 (2021)",
+    "Mac Mini M2 (2023)",
+    "Mac Mini M2 Pro (2023)",
+    "Mac Studio M2 Max (2023)",
+    "Mac Pro M2 Ultra (2023)",
+    "iPhone 15",
+    "iPhone 14",
+    "iPhone 13",
+    "iPad Air M2 (2024)",
+    "iPad Pro M4 (2024)",
+    "iPad 10th Gen (2022)",
+  ],
+  ASUS: [
+    "ZenBook 14 UX3402",
+    "ZenBook 14 OLED",
+    "ZenBook Pro 16X",
+    "VivoBook 15 X1502",
+    "VivoBook S 14",
+    "ROG Zephyrus G14",
+    "ROG Zephyrus G16",
+    "ROG Strix G15",
+    "ROG Flow X13",
+    "TUF Gaming F15",
+    "TUF Gaming A15",
+    "ProArt StudioBook 16",
+    "Chromebook CX1",
+    "ExpertBook B5",
+  ],
+  Acer: [
+    "Aspire 5 A515",
+    "Aspire 3 A315",
+    "Aspire Vero",
+    "Swift 3 SF314",
+    "Swift 5 SF514",
+    "Swift Go 14",
+    "Nitro 5 AN515",
+    "Nitro 5 AN517",
+    "Predator Helios 300",
+    "Predator Triton 500",
+    "Spin 5 SP514",
+    "Chromebook 314",
+    "TravelMate P2",
+  ],
+  Samsung: [
+    "Galaxy Book3 Pro 360",
+    "Galaxy Book3 Pro",
+    "Galaxy Book3 Ultra",
+    "Galaxy Book2 Pro",
+    "Galaxy Book Go",
+    "Galaxy S24 Ultra",
+    "Galaxy S24+",
+    "Galaxy S24",
+    "Galaxy S23 Ultra",
+    "Galaxy S23",
+    "Galaxy A54",
+    "Galaxy A34",
+    "Galaxy Z Fold 5",
+    "Galaxy Z Flip 5",
+    "Galaxy Tab S9",
+    "Galaxy Tab A9",
+  ],
+  Microsoft: [
+    "Surface Pro 9",
+    "Surface Pro 8",
+    "Surface Pro 7",
+    "Surface Laptop 5",
+    "Surface Laptop 4",
+    "Surface Laptop Go 3",
+    "Surface Laptop Studio 2",
+    "Surface Go 3",
+    "Surface Book 3",
+  ],
+  Google: [
+    "Pixel 8 Pro",
+    "Pixel 8",
+    "Pixel 7a",
+    "Pixel 7 Pro",
+    "Pixel 7",
+    "Pixel 6a",
+    "Pixelbook Go",
+    "Pixel Tablet",
+  ],
+};
+
+async function detectDeviceSpecs(): Promise<DeviceSpecs> {
+  let gpu: string | null = null;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    if (gl && gl instanceof WebGLRenderingContext) {
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      if (ext) {
+        gpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+      }
+    }
+  } catch { /* unsupported */ }
+
+  let storageQuotaGB: number | null = null;
+  try {
+    if (navigator.storage?.estimate) {
+      const est = await navigator.storage.estimate();
+      if (est.quota) {
+        storageQuotaGB = Math.round(est.quota / (1024 ** 3));
+      }
+    }
+  } catch { /* unsupported */ }
+
+  return {
+    userAgent: navigator.userAgent,
+    hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+    deviceMemory: (navigator as any).deviceMemory ?? null,
+    gpu,
+    screenWidth: screen.width,
+    screenHeight: screen.height,
+    devicePixelRatio: window.devicePixelRatio,
+    storageQuotaGB,
+    platform: navigator.platform,
+    connectionType: (navigator as any).connection?.effectiveType ?? null,
+    selectedDevice: null,
+  };
+}
+
+// Map device name keywords to guide sections
+function getGuideSection(deviceName: string): string {
+  const name = deviceName.toLowerCase();
+  if (name.includes("phone") || name.includes("android") || name.includes("pixel") || name.includes("galaxy") || name.includes("tablet") || name.includes("ipad")) {
+    return "android";
+  }
+  if (name.includes("cisco") && (name.includes("switch") || name.includes("router") || name.includes("catalyst"))) {
+    return "network";
+  }
+  if (name.includes("voip") || name.includes("ip phone") || name.includes("cisco") || name.includes("polycom")) {
+    return "voip";
+  }
+  return "pc"; // default for laptops, desktops, GPUs, motherboards, etc.
+}
+
 const VERDICT_COLORS: Record<string, string> = {
   REVIVE: "text-neon-green neon-glow-green",
   SALVAGE: "text-terminal-amber",
@@ -33,20 +269,31 @@ export default function ScannerPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scanMode, setScanMode] = useState<"camera" | "device" | null>(null);
+  const [selectedBrand, setSelectedBrand] = useState("");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [customModel, setCustomModel] = useState("");
 
   const startCamera = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
       });
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        await videoRef.current.play();
         setStreaming(true);
         setResult(null);
         setError(null);
       }
-    } catch {
-      setError("Camera access denied. Please allow camera permissions.");
+    } catch (err) {
+      console.error("Camera error:", err);
+      setError(
+        err instanceof DOMException && err.name === "NotAllowedError"
+          ? "Camera access denied. Please allow camera permissions in your browser settings."
+          : `Camera failed: ${err instanceof Error ? err.message : "Unknown error"}`
+      );
     }
   }, []);
 
@@ -58,6 +305,46 @@ export default function ScannerPage() {
       setStreaming(false);
     }
   }, []);
+
+  const scanThisDevice = useCallback(async () => {
+    setScanMode("device");
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setStreaming(false);
+
+    try {
+      const specs = await detectDeviceSpecs();
+      // Build the device name from dropdowns
+      let deviceLabel: string | null = null;
+      if (selectedBrand && selectedModel && selectedModel !== "Other") {
+        deviceLabel = `${selectedBrand} ${selectedModel}`;
+      } else if (selectedBrand && selectedModel === "Other" && customModel.trim()) {
+        deviceLabel = `${selectedBrand} ${customModel.trim()}`;
+      } else if (selectedBrand) {
+        deviceLabel = selectedBrand;
+      }
+      specs.selectedDevice = deviceLabel;
+
+      const res = await fetch("/api/scan-device", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(specs),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || "Device scan failed");
+      }
+
+      const data: ScanResult = await res.json();
+      setResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Device scan failed");
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedBrand, selectedModel, customModel]);
 
   const captureAndScan = useCallback(async () => {
     if (!videoRef.current || !canvasRef.current) return;
@@ -73,6 +360,7 @@ export default function ScannerPage() {
     const imageData = canvas.toDataURL("image/jpeg", 0.8);
 
     stopCamera();
+    setScanMode("camera");
     setLoading(true);
     setError(null);
 
@@ -129,16 +417,80 @@ export default function ScannerPage() {
 
       <canvas ref={canvasRef} className="hidden" />
 
+      {/* Device ID dropdowns */}
+      {!streaming && !result && (
+        <div className="w-full space-y-2">
+          <div className="text-gray-500 text-xs tracking-wider">{"> DEVICE ID (optional)"}</div>
+          <div className="flex gap-2">
+            <select
+              value={selectedBrand}
+              onChange={(e) => {
+                setSelectedBrand(e.target.value);
+                setSelectedModel("");
+                setCustomModel("");
+              }}
+              disabled={loading}
+              className="flex-1 px-3 py-2 bg-charcoal border border-neon-green/30 text-neon-green rounded text-sm appearance-none cursor-pointer disabled:opacity-50 focus:border-neon-green focus:outline-none"
+            >
+              <option value="">-- BRAND --</option>
+              {Object.keys(DEVICE_DATABASE).map((brand) => (
+                <option key={brand} value={brand}>{brand}</option>
+              ))}
+              <option value="Other">Other</option>
+            </select>
+
+            {selectedBrand && selectedBrand !== "Other" && (
+              <select
+                value={selectedModel}
+                onChange={(e) => {
+                  setSelectedModel(e.target.value);
+                  setCustomModel("");
+                }}
+                disabled={loading}
+                className="flex-1 px-3 py-2 bg-charcoal border border-neon-green/30 text-neon-green rounded text-sm appearance-none cursor-pointer disabled:opacity-50 focus:border-neon-green focus:outline-none"
+              >
+                <option value="">-- MODEL --</option>
+                {(DEVICE_DATABASE[selectedBrand] || []).map((model) => (
+                  <option key={model} value={model}>{model}</option>
+                ))}
+                <option value="Other">Other</option>
+              </select>
+            )}
+          </div>
+
+          {/* Custom model input for "Other" */}
+          {((selectedBrand === "Other") || (selectedBrand && selectedModel === "Other")) && (
+            <input
+              type="text"
+              value={customModel}
+              onChange={(e) => setCustomModel(e.target.value)}
+              disabled={loading}
+              placeholder={selectedBrand === "Other" ? "e.g. Razer Blade 15" : `e.g. ${selectedBrand} model name`}
+              className="w-full px-3 py-2 bg-charcoal border border-terminal-amber/30 text-terminal-amber rounded text-sm placeholder:text-terminal-amber/40 disabled:opacity-50 focus:border-terminal-amber focus:outline-none"
+            />
+          )}
+        </div>
+      )}
+
       {/* Controls */}
       <div className="flex gap-3">
         {!streaming ? (
-          <button
-            onClick={startCamera}
-            disabled={loading}
-            className="px-6 py-2 bg-neon-green/10 border border-neon-green text-neon-green rounded hover:bg-neon-green/20 transition-colors disabled:opacity-50 text-sm tracking-wider"
-          >
-            {"[ ACTIVATE CAMERA ]"}
-          </button>
+          <>
+            <button
+              onClick={startCamera}
+              disabled={loading}
+              className="px-6 py-2 bg-neon-green/10 border border-neon-green text-neon-green rounded hover:bg-neon-green/20 transition-colors disabled:opacity-50 text-sm tracking-wider"
+            >
+              {"[ ACTIVATE CAMERA ]"}
+            </button>
+            <button
+              onClick={scanThisDevice}
+              disabled={loading}
+              className="px-6 py-2 bg-terminal-amber/10 border border-terminal-amber text-terminal-amber rounded hover:bg-terminal-amber/20 transition-colors disabled:opacity-50 text-sm tracking-wider"
+            >
+              {"[ SCAN THIS DEVICE ]"}
+            </button>
+          </>
         ) : (
           <>
             <button
@@ -160,7 +512,7 @@ export default function ScannerPage() {
       {/* Loading state */}
       {loading && (
         <div className="w-full p-4 bg-charcoal/50 border border-neon-green/20 rounded">
-          <GlitchText lines={LOADING_LINES} interval={200} />
+          <GlitchText lines={scanMode === "device" ? DEVICE_LOADING_LINES : LOADING_LINES} interval={200} />
         </div>
       )}
 
@@ -217,12 +569,30 @@ export default function ScannerPage() {
             <div className="text-terminal-amber">{"> "}{result.actionPlan}</div>
           </div>
 
-          <button
-            onClick={startCamera}
-            className="w-full mt-2 px-4 py-2 bg-neon-green/10 border border-neon-green text-neon-green rounded hover:bg-neon-green/20 transition-colors text-sm tracking-wider"
-          >
-            {"[ SCAN ANOTHER ]"}
-          </button>
+          <div className="flex flex-col gap-2 mt-2">
+            <div className="flex gap-2">
+              <Link
+                href={`/map?type=${result.verdict === "REVIVE" ? "repair" : "recycling"}`}
+                className="flex-1 px-4 py-2 bg-hot-pink/10 border border-hot-pink text-hot-pink rounded hover:bg-hot-pink/20 transition-colors text-sm tracking-wider text-center"
+              >
+                {result.verdict === "REVIVE"
+                  ? "[ FIND REPAIR ]"
+                  : "[ FIND DROP-OFF ]"}
+              </Link>
+              <Link
+                href={`/guide?section=${getGuideSection(result.deviceName)}`}
+                className="flex-1 px-4 py-2 bg-terminal-amber/10 border border-terminal-amber text-terminal-amber rounded hover:bg-terminal-amber/20 transition-colors text-sm tracking-wider text-center"
+              >
+                {"[ WIPE DATA ]"}
+              </Link>
+            </div>
+            <button
+              onClick={startCamera}
+              className="w-full px-4 py-2 bg-neon-green/10 border border-neon-green text-neon-green rounded hover:bg-neon-green/20 transition-colors text-sm tracking-wider"
+            >
+              {"[ SCAN ANOTHER ]"}
+            </button>
+          </div>
         </div>
       )}
     </div>

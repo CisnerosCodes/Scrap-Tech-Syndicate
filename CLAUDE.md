@@ -26,7 +26,8 @@ A cyberpunk-themed, peer-to-peer web app for scanning old PC hardware/electronic
 src/app/page.tsx           — Scanner page (home). Camera capture → /api/scan → results display
 src/app/map/page.tsx       — Map page. Dynamic-imported MapView (SSR disabled for Leaflet)
 src/app/api/scan/route.ts  — POST endpoint. Accepts base64 image, calls Gemini Vision, returns JSON
-src/components/MapView.tsx  — Leaflet map component (imported dynamically, never SSR)
+src/app/api/places/route.ts — GET endpoint. Proxies Google Places API (New) searchText. Params: lat, lng, type
+src/components/MapView.tsx  — Leaflet map with geolocation + live Places data (imported dynamically, never SSR)
 src/components/Navbar.tsx   — Top nav with [SCAN] and [MAP] links
 src/components/CRTOverlay.tsx — Fullscreen CSS scanline overlay
 src/components/GlitchText.tsx — Animated terminal text for loading states
@@ -40,14 +41,20 @@ src/components/GlitchText.tsx — Animated terminal text for loading states
 - Strict response schema: `{ deviceName, condition, verdict, salvageableParts, carbonSavedKg, actionPlan }`
 - `verdict` must be exactly `"REVIVE"`, `"SALVAGE"`, or `"RECYCLE"`
 
+### Google Places API
+- API key is `MAPS_API_KEY` in `.env.local` — server-side only, proxied via `/api/places`
+- Uses Places API (New) `searchText` endpoint with `X-Goog-FieldMask` for lean responses
+- Search types: `?type=repair` (computer/electronics repair) or `?type=recycling` (e-waste, donation centers, university clubs like IEEE)
+- Scanner page links to map with appropriate type based on verdict: REVIVE→repair, SALVAGE/RECYCLE→recycling
+
 ### Leaflet / Map
 - Must `import 'leaflet/dist/leaflet.css'` or tiles render broken
 - Must use `dynamic(() => import(...), { ssr: false })` — Leaflet needs `window`
-- Default marker icons are broken in Next.js — uses custom `L.DivIcon` instead
-- Default center: San Antonio (29.4241, -98.4936)
+- Default marker icons are broken in Next.js — uses custom `L.DivIcon` (green=places, pink=user location)
+- Uses `navigator.geolocation` for user's real position; falls back to San Antonio (29.4241, -98.4936)
 
 ### Camera / Scanner
-- Uses `facingMode: "environment"` to force rear camera
+- Uses `facingMode: { ideal: "environment" }` to prefer rear camera with fallback
 - Video element requires `playsInline` attribute for iOS Safari inline playback
 - Captures via canvas `toDataURL("image/jpeg", 0.8)` then sends base64 to API route
 

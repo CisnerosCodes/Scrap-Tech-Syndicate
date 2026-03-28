@@ -54,6 +54,23 @@ body {
   text-shadow: 0 0 7px var(--color-hot-pink), 0 0 10px var(--color-hot-pink), 0 0 21px var(--color-hot-pink);
 }
 
+/* Leaflet popup dark theme */
+.leaflet-popup-content-wrapper {
+  background: #1a1a2e !important;
+  color: #e0e0e0 !important;
+  border: 1px solid rgba(57, 255, 20, 0.3) !important;
+  border-radius: 4px !important;
+  font-family: var(--font-mono) !important;
+}
+
+.leaflet-popup-tip {
+  background: #1a1a2e !important;
+}
+
+.leaflet-popup-close-button {
+  color: #e0e0e0 !important;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 6px;

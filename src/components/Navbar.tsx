@@ -11,7 +11,7 @@ export default function Navbar() {
       <Link href="/" className="text-neon-green font-bold text-lg tracking-widest neon-glow-green">
         STS://
       </Link>
-      <div className="flex gap-6 text-sm">
+      <div className="flex gap-4 text-sm">
         <Link
           href="/"
           className={`transition-colors ${
@@ -23,10 +23,18 @@ export default function Navbar() {
         <Link
           href="/map"
           className={`transition-colors ${
-            pathname === "/map" ? "text-neon-green neon-glow-green" : "text-gray-500 hover:text-neon-green"
+            pathname.startsWith("/map") ? "text-neon-green neon-glow-green" : "text-gray-500 hover:text-neon-green"
           }`}
         >
           [MAP]
+        </Link>
+        <Link
+          href="/guide"
+          className={`transition-colors ${
+            pathname === "/guide" ? "text-neon-green neon-glow-green" : "text-gray-500 hover:text-neon-green"
+          }`}
+        >
+          [GUIDE]
         </Link>
       </div>
     </nav>
