@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import GlitchText from "@/components/GlitchText";
 
@@ -262,6 +262,75 @@ const VERDICT_COLORS: Record<string, string> = {
   RECYCLE: "text-hot-pink neon-glow-pink",
 };
 
+interface HistoryEntry {
+  id: string;
+  result: ScanResult;
+  timestamp: number;
+  mode: "camera" | "device";
+}
+
+const HISTORY_KEY = "sts_scan_history";
+
+function loadHistory(): HistoryEntry[] {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveToHistory(entry: HistoryEntry) {
+  const history = loadHistory();
+  history.unshift(entry);
+  // Keep last 20
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
+}
+
+function exportResultToClipboard(result: ScanResult) {
+  const text = [
+    `SCRAPTECH SYNDICATE — SCAN REPORT`,
+    `${"=".repeat(40)}`,
+    `Device: ${result.deviceName}`,
+    `Verdict: ${result.verdict}`,
+    `Condition: ${result.condition}`,
+    `Salvageable: ${result.salvageableParts.join(", ")}`,
+    `Carbon Saved: ~${result.carbonSavedKg} kg CO₂`,
+    `Action: ${result.actionPlan}`,
+    `${"=".repeat(40)}`,
+    `Scanned: ${new Date().toLocaleString()}`,
+  ].join("\n");
+  navigator.clipboard.writeText(text);
+}
+
+function exportHistoryToCSV(history: HistoryEntry[]) {
+  const header = "Date,Device,Verdict,Condition,Parts,Carbon (kg),Action Plan";
+  const rows = history.map((h) => {
+    const d = new Date(h.timestamp).toLocaleString();
+    const r = h.result;
+    return [d, r.deviceName, r.verdict, r.condition, r.salvageableParts.join("; "), r.carbonSavedKg, r.actionPlan]
+      .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+      .join(",");
+  });
+  const csv = [header, ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `scraptech-scans-${Date.now()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Browser limitation labels for detected specs
+const SPEC_LABELS: { key: keyof DeviceSpecs; label: string; limitation: string | null; format: (v: unknown) => string }[] = [
+  { key: "hardwareConcurrency", label: "CPU Cores", limitation: "Browser may cap this value", format: (v) => v ? `${v} threads` : "Hidden" },
+  { key: "deviceMemory", label: "RAM", limitation: "Bucketed by browser (0.25-8 GB range)", format: (v) => v ? `~${v} GB (estimated)` : "Hidden by browser" },
+  { key: "gpu", label: "GPU", limitation: "Often masked by fingerprint protection", format: (v) => v ? String(v) : "Blocked" },
+  { key: "storageQuotaGB", label: "Storage", limitation: "~60% of actual disk (browser quota)", format: (v) => v ? `~${v} GB (quota)` : "Unavailable" },
+  { key: "platform", label: "Platform", limitation: null, format: (v) => String(v || "Unknown") },
+  { key: "connectionType", label: "Connection", limitation: null, format: (v) => v ? String(v) : "Unknown" },
+];
+
 export default function ScannerPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -273,6 +342,14 @@ export default function ScannerPage() {
   const [selectedBrand, setSelectedBrand] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
   const [customModel, setCustomModel] = useState("");
+  const [detectedSpecs, setDetectedSpecs] = useState<DeviceSpecs | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setHistory(loadHistory());
+  }, []);
 
   const startCamera = useCallback(async () => {
     try {
@@ -339,6 +416,10 @@ export default function ScannerPage() {
 
       const data: ScanResult = await res.json();
       setResult(data);
+      setDetectedSpecs(specs);
+      const entry: HistoryEntry = { id: crypto.randomUUID(), result: data, timestamp: Date.now(), mode: "device" };
+      saveToHistory(entry);
+      setHistory(loadHistory());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Device scan failed");
     } finally {
@@ -378,6 +459,10 @@ export default function ScannerPage() {
 
       const data: ScanResult = await res.json();
       setResult(data);
+      setDetectedSpecs(null);
+      const entry: HistoryEntry = { id: crypto.randomUUID(), result: data, timestamp: Date.now(), mode: "camera" };
+      saveToHistory(entry);
+      setHistory(loadHistory());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed");
     } finally {
@@ -569,6 +654,42 @@ export default function ScannerPage() {
             <div className="text-terminal-amber">{"> "}{result.actionPlan}</div>
           </div>
 
+          {/* Browser-detected specs panel (device scan only) */}
+          {detectedSpecs && (
+            <div className="mt-3 pt-3 border-t border-neon-green/10">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="text-gray-500 text-xs tracking-wider">DETECTED HARDWARE</div>
+                <span className="px-1.5 py-0.5 bg-terminal-amber/10 border border-terminal-amber/30 text-terminal-amber rounded text-[10px] tracking-wider">
+                  BROWSER-LIMITED
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {SPEC_LABELS.map(({ key, label, limitation, format }) => {
+                  const val = detectedSpecs[key];
+                  return (
+                    <div key={key} className="flex flex-col">
+                      <div className="text-gray-600 text-[10px] flex items-center gap-1">
+                        {label}
+                        {limitation && (
+                          <span className="text-terminal-amber/60" title={limitation}>~</span>
+                        )}
+                      </div>
+                      <div className={`text-xs ${limitation && val ? "text-terminal-amber/80" : val ? "text-gray-300" : "text-gray-600"}`}>
+                        {format(val)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-2 text-[10px] text-gray-600 leading-relaxed">
+                {">"} Values marked with ~ are estimated by the browser.
+                Fingerprinting protections may bucket or mask real specs.
+                For exact hardware data, a native app is required.
+              </div>
+            </div>
+          )}
+
+          {/* Action buttons */}
           <div className="flex flex-col gap-2 mt-2">
             <div className="flex gap-2">
               <Link
@@ -586,13 +707,89 @@ export default function ScannerPage() {
                 {"[ WIPE DATA ]"}
               </Link>
             </div>
-            <button
-              onClick={startCamera}
-              className="w-full px-4 py-2 bg-neon-green/10 border border-neon-green text-neon-green rounded hover:bg-neon-green/20 transition-colors text-sm tracking-wider"
-            >
-              {"[ SCAN ANOTHER ]"}
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  exportResultToClipboard(result);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+                className="flex-1 px-4 py-2 bg-charcoal border border-gray-600 text-gray-300 rounded hover:border-neon-green/50 hover:text-neon-green transition-colors text-sm tracking-wider"
+              >
+                {copied ? "[ COPIED! ]" : "[ EXPORT REPORT ]"}
+              </button>
+              <button
+                onClick={() => {
+                  setResult(null);
+                  setDetectedSpecs(null);
+                }}
+                className="flex-1 px-4 py-2 bg-neon-green/10 border border-neon-green text-neon-green rounded hover:bg-neon-green/20 transition-colors text-sm tracking-wider"
+              >
+                {"[ SCAN ANOTHER ]"}
+              </button>
+            </div>
           </div>
+        </div>
+      )}
+
+      {/* Scan History */}
+      {history.length > 0 && !loading && (
+        <div className="w-full">
+          <button
+            onClick={() => setShowHistory(!showHistory)}
+            className="w-full flex items-center justify-between px-4 py-2 bg-charcoal/30 border border-neon-green/10 rounded text-xs text-gray-500 hover:text-neon-green/70 hover:border-neon-green/20 transition-colors"
+          >
+            <span className="tracking-wider">{"// SCAN HISTORY"} ({history.length})</span>
+            <span>{showHistory ? "[ HIDE ]" : "[ SHOW ]"}</span>
+          </button>
+
+          {showHistory && (
+            <div className="mt-2 space-y-2">
+              {history.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between px-3 py-2 bg-charcoal/30 border border-neon-green/10 rounded text-xs cursor-pointer hover:border-neon-green/30 transition-colors"
+                  onClick={() => {
+                    setResult(entry.result);
+                    setDetectedSpecs(null);
+                  }}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`font-bold tracking-wider shrink-0 ${VERDICT_COLORS[entry.result.verdict] || "text-gray-400"}`}>
+                      {entry.result.verdict}
+                    </span>
+                    <span className="text-gray-300 truncate">{entry.result.deviceName}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <span className="text-gray-600 text-[10px]">
+                      {entry.mode === "camera" ? "CAM" : "DEV"}
+                    </span>
+                    <span className="text-gray-600 text-[10px]">
+                      {new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </div>
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => exportHistoryToCSV(history)}
+                  className="flex-1 px-3 py-1.5 bg-charcoal border border-gray-600 text-gray-400 rounded hover:border-neon-green/50 hover:text-neon-green transition-colors text-[11px] tracking-wider"
+                >
+                  {"[ EXPORT CSV ]"}
+                </button>
+                <button
+                  onClick={() => {
+                    localStorage.removeItem(HISTORY_KEY);
+                    setHistory([]);
+                    setShowHistory(false);
+                  }}
+                  className="px-3 py-1.5 bg-charcoal border border-gray-600 text-gray-500 rounded hover:border-hot-pink/50 hover:text-hot-pink transition-colors text-[11px] tracking-wider"
+                >
+                  {"[ CLEAR ]"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
