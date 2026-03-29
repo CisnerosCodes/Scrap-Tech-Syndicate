@@ -8,13 +8,15 @@ const SCAN_PROMPT = `You are a cynical, street-smart hardware fence and tech app
   "verdict": "String (Must be exactly 'REVIVE', 'SALVAGE', or 'RECYCLE')",
   "salvageableParts": ["Array of Strings (e.g., ['RAM', 'Fans', 'Heatsink'])"],
   "carbonSavedKg": Number (Estimated CO2 offset if repurposed instead of trashed),
-  "actionPlan": "String (1-2 punchy, street-smart sentences on what to do. e.g., 'Wipe the drive and install Ubuntu Server for a homelab node. Keep it off the corporate grid.')"
+  "actionPlan": "String (1-2 punchy, street-smart sentences on what to do. e.g., 'Wipe the drive and install Ubuntu Server for a homelab node. Keep it off the corporate grid.')",
+  "confidencePercent": Number (0-100, your confidence in this appraisal based on image clarity, how identifiable the hardware is, and whether you can read model numbers or labels)
 }
 
 Rules:
 - verdict MUST be exactly one of: REVIVE, SALVAGE, or RECYCLE
 - carbonSavedKg must be a number, not a string
 - salvageableParts must be an array of strings
+- confidencePercent must be a number 0-100. Score HIGHER (75-95) for clear images with visible model numbers/labels. Score LOWER (30-60) for blurry images, generic hardware, or when you're guessing. Never score 100 — visual appraisal always has uncertainty.
 - Return ONLY valid JSON. No markdown, no backticks (\`\`\`), no conversational text.`;
 
 export async function POST(request: NextRequest) {

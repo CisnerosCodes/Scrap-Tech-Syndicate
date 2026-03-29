@@ -11,6 +11,7 @@ interface ScanResult {
   salvageableParts: string[];
   carbonSavedKg: number;
   actionPlan: string;
+  confidencePercent?: number;
 }
 
 const LOADING_LINES = [
@@ -292,6 +293,7 @@ function exportResultToClipboard(result: ScanResult) {
     `${"=".repeat(40)}`,
     `Device: ${result.deviceName}`,
     `Verdict: ${result.verdict}`,
+    `Confidence: ${result.confidencePercent ?? "N/A"}%`,
     `Condition: ${result.condition}`,
     `Salvageable: ${result.salvageableParts.join(", ")}`,
     `Carbon Saved: ~${result.carbonSavedKg} kg CO₂`,
@@ -303,11 +305,11 @@ function exportResultToClipboard(result: ScanResult) {
 }
 
 function exportHistoryToCSV(history: HistoryEntry[]) {
-  const header = "Date,Device,Verdict,Condition,Parts,Carbon (kg),Action Plan";
+  const header = "Date,Device,Verdict,Confidence %,Condition,Parts,Carbon (kg),Action Plan";
   const rows = history.map((h) => {
     const d = new Date(h.timestamp).toLocaleString();
     const r = h.result;
-    return [d, r.deviceName, r.verdict, r.condition, r.salvageableParts.join("; "), r.carbonSavedKg, r.actionPlan]
+    return [d, r.deviceName, r.verdict, r.confidencePercent ?? "N/A", r.condition, r.salvageableParts.join("; "), r.carbonSavedKg, r.actionPlan]
       .map((v) => `"${String(v).replace(/"/g, '""')}"`)
       .join(",");
   });
@@ -622,6 +624,43 @@ export default function ScannerPage() {
               [{result.verdict}]
             </span>
           </div>
+
+          {/* Confidence Meter */}
+          {result.confidencePercent != null && (
+            <div>
+              <div className="text-gray-500 text-xs mb-1">AI CONFIDENCE</div>
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-2 bg-charcoal rounded-full overflow-hidden border border-neon-green/10">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      result.confidencePercent >= 75
+                        ? "bg-neon-green"
+                        : result.confidencePercent >= 50
+                          ? "bg-terminal-amber"
+                          : "bg-hot-pink"
+                    }`}
+                    style={{ width: `${result.confidencePercent}%` }}
+                  />
+                </div>
+                <span className={`text-sm font-bold tracking-wider ${
+                  result.confidencePercent >= 75
+                    ? "text-neon-green"
+                    : result.confidencePercent >= 50
+                      ? "text-terminal-amber"
+                      : "text-hot-pink"
+                }`}>
+                  {result.confidencePercent}%
+                </span>
+              </div>
+              <div className="text-[10px] text-gray-600 mt-1">
+                {result.confidencePercent >= 75
+                  ? "> High confidence — device clearly identified"
+                  : result.confidencePercent >= 50
+                    ? "> Moderate confidence — some specs inferred from limited data"
+                    : "> Low confidence — heavy guesswork from masked browser data"}
+              </div>
+            </div>
+          )}
 
           <div>
             <div className="text-gray-500 text-xs">CONDITION</div>
